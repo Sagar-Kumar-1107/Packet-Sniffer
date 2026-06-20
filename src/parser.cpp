@@ -1,15 +1,14 @@
+#include "parser.hpp"
+#include "stats.hpp"
+
 #include <iostream>
-#include <pcap.h>
-#include <arpa/inet.h>
-#include <netinet/if_ether.h>
 #include <netinet/ip.h>
+#include <netinet/if_ether.h>
 #include <netinet/tcp.h>
 #include <netinet/udp.h>
 #include <netinet/ip_icmp.h>
 #include <iomanip>
 
-
-const char *filter_type;
 
 void parse_eth_header(const u_char* packet){
     struct ether_header* eth = (struct ether_header*)packet;
@@ -70,11 +69,18 @@ void parse_icmp_header(const u_char* packet, int &header_len){
 void parse_payload(const u_char *packet,int header_len,int packet_len){
     const u_char *payload = packet + header_len;
     int payload_len = packet_len - header_len;
-
+    if(payload_len <= 0) {
+        std::cout<<"No Payload Data :( \n\n";
+        return ;
+    }
     std::cout << "Payload Data\n";
     std::cout << "ASCII : ";
     for (int i = 0; i < std::min(payload_len, 16); i++) {
-        std::cout << payload[i]<< " ";
+        if(isprint(payload[i])){
+            std::cout << (char)payload[i];
+        }else{
+            std::cout << '.';
+        }
     }
 
     std::cout<<"\n";
@@ -92,98 +98,45 @@ void parse_payload(const u_char *packet,int header_len,int packet_len){
 }
 
 void packet_handler(u_char* user, const struct pcap_pkthdr *header,const u_char*packet){
+    
+    UserData* data = reinterpret_cast<UserData*>(user);
 
-    char *device = reinterpret_cast<char*>(user);
-    std::cout<< "\033[34m"<< "[" << device << "]"<< "\033[0m "<< "Captured packet length = "<< header->len << '\n';
+    data->stats.total_packets++;
+    data->stats.total_bytes += header->caplen;
+    
+    //const char *device = reinterpret_cast<const char*>(user);
+    std::cout<< "\033[34m"<< "[" << data->interface << "]"<< "\033[0m "<< "Captured packet length = "<< header->caplen << '\n';
     parse_eth_header(packet);
     int protocol = 0;
-    int header_len = 0;
+    int payload_offset = 0;
     parse_ip_header(packet,protocol);
-    if(protocol==IPPROTO_TCP){
-        parse_tcp_header(packet,header_len);
-    }else if(protocol==IPPROTO_UDP){
-        parse_udp_header(packet,header_len);
-    }else if(protocol==IPPROTO_ICMP){
-        parse_icmp_header(packet,header_len);
-    }else{
-        std::cout<<"Other Protocol : "<<protocol<<"\n";
-        header_len =sizeof(struct ether_header)+ ((struct ip *)(packet + sizeof(struct ether_header)))->ip_hl * 4;
+
+    switch(protocol){
+        case IPPROTO_TCP:
+            data->stats.tcp_packets++;
+            parse_tcp_header(packet, payload_offset);
+            break;
+
+        case IPPROTO_UDP:
+            data->stats.udp_packets++;
+            parse_udp_header(packet, payload_offset);
+            break;
+
+        case IPPROTO_ICMP:
+            data->stats.icmp_packets++;
+            parse_icmp_header(packet, payload_offset);
+            break;
+
+        default:
+            data->stats.other_packets++;
+            payload_offset =sizeof(struct ether_header) +((struct ip *)(packet + sizeof(struct ether_header)))->ip_hl * 4;
     }
-
-    parse_payload(packet,header_len,header->caplen);
-
-}
-
-void list_interface(){
-    char errbuf[PCAP_ERRBUF_SIZE];
-    pcap_if_t * dev;
-    if(pcap_findalldevs(&dev,errbuf)==-1){
-        std::cerr<<"Find Device error "<<errbuf;
-        return ;
-    }
-
-    std::cout<<"Availiable Device \n\n";
-
-    for(pcap_if_t* d = dev;d!=NULL;d=d->next){
-        std::cout<<"NAME - "<<d->name<<"\n";
-        if(d->description!=NULL){
-            std::cout<<"DESC - "<<d->description<<"\n";
-        }
-        //std::cout<<"\n";
-        
-        pcap_t *handle;
-        char *device = d->name; 
-        handle = pcap_open_live(device,BUFSIZ,1,1000,errbuf);
-        // 1 is for promiscous mode which dont filter network and list every packet which are going to processor 
-        struct bpf_program filter;
-        if(handle==NULL){
-            std::cout<<"Could not open device "<<device<<" : "<<errbuf<<"\n";
-            std::cout<<"\n";
-          //  pcap_close(handle);
-            std::cout<<"\n";
-            continue;
-        }
-
-        if(pcap_compile(handle,&filter,filter_type,1,PCAP_NETMASK_UNKNOWN)==-1){
-            std::cerr<<"Filter compilation error "<<pcap_geterr(handle)<<"\n";
-            pcap_close(handle);
-            pcap_freecode(&filter);
-            std::cout<<"\n";
-            continue;
-        }
-
-        if(pcap_setfilter(handle,&filter)==-1){
-            std::cerr<<"Filter setting error "<<pcap_geterr(handle)<<"\n";
-            pcap_close(handle);
-            pcap_freecode(&filter);
-            std::cout<<"\n";
-
-            continue;
-        }
-
-        
-        int ret = pcap_loop(handle, 5, packet_handler,  reinterpret_cast<u_char*>(d->name));
-
-        if (ret == -1)
-        {
-            std::cerr << "Error: " << pcap_geterr(handle) << '\n';
-
-        }     
-        pcap_close(handle);
-        pcap_freecode(&filter);
-        std::cout<<"\n";
-
-    }
-
-
-
-    pcap_freealldevs(dev);
-}
-
-int main(){
     
-    
+    int payload_len = header->caplen - payload_offset;
 
-    list_interface();
-    return 0;
+    if(payload_len > 0){
+        data->stats.total_payload_bytes += payload_len;
+    }
+    parse_payload(packet,payload_offset,header->caplen);
+
 }
