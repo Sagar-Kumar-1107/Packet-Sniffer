@@ -1,6 +1,7 @@
 #include "capture.hpp"
 #include "stats.hpp"
 #include "parser.hpp"
+#include "display.hpp"
 
 #include <iostream>
 #include <csignal>
@@ -89,7 +90,8 @@ void start_capture(const Configuration &config){
     }
     UserData data;
     data.interface = config.interface;
-    int status = pcap_loop(handle, config.count, packet_handler,  reinterpret_cast<u_char*>(&data));
+    data.start_time = std::chrono::steady_clock::now();
+    int status = pcap_loop(handle, config.count,packet_handler,  reinterpret_cast<u_char*>(&data));
 
     if (status == -1) {
         std::cerr << "Error: " << pcap_geterr(handle) << '\n';
@@ -98,16 +100,19 @@ void start_capture(const Configuration &config){
         std::cout << "\nCapture interrupted\n";
     }     
     pcap_close(handle);
-
     std::cout<<"\n";
-    std::cout << "\n===== Statistics =====\n";
-    std::cout << "Total packets       : " << data.stats.total_packets << '\n';
-    std::cout << "Total bytes         : " << data.stats.total_bytes << '\n';
-    std::cout << "Total payload bytes : " << data.stats.total_payload_bytes << '\n';
-    std::cout << "TCP packets         : " << data.stats.tcp_packets << '\n';
-    std::cout << "UDP packets         : " << data.stats.udp_packets << '\n';
-    std::cout << "ICMP packets        : " << data.stats.icmp_packets << '\n';
-    std::cout << "Other packets       : " << data.stats.other_packets << '\n';
+    
+    display_stats(data.stats);
+    
+    std::cout<<"\nTop Source IPs\n";
+    display_top(data.stats.source_ip_count);
+    std::cout<<"\nTop Destination IPs\n";
+    display_top(data.stats.destination_ip_count);
+    std::cout<<"\nTop Source Ports\n";
+    display_top(data.stats.source_port_count);
+    std::cout<<"\nTop Destination Ports\n";
+    display_top(data.stats.destination_port_count);
 
+    
 
 }
