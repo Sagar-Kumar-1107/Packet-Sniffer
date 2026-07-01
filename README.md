@@ -204,7 +204,7 @@ Example:
 {"captured_packet_length":74,"ethernet":{"destination_mac":"00:XX:5d:XX:14:XX","ether_type":2048,"source_mac":"00:15:5d:XX:XX:XX"},"interface":"eth0","ip":{"destination_ip":"192.178.158.101","protocol":6,"source_ip":"172.31.153.0"},"link_layer":"Ethernet Header","payload":{"ascii":"GET / HTTP/1.1..Host: google.com..User-Agent: curl/8.5.0..Accept: */*....","hex":"47 45 54 20 2f 20 48 54 54 50 2f 31 2e 31 0d 0a 48 6f 73 74 3a 20 67 6f 6f 67 6c 65 2e 63 6f 6d 0d 0a 55 73 65 72 2d 41 67 65 6e 74 3a 20 63 75 72 6c 2f 38 2e 35 2e 30 0d 0a 41 63 63 65 70 74 3a 20 2a 2f 2a 0d 0a 0d 0a"}}
 
 ```
-
+<img src="json_format_image.jpeg" alt="json output demo" width="600">
 
 ---
 
