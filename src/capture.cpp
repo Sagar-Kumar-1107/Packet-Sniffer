@@ -83,6 +83,7 @@ void start_capture(const Configuration &config){
         pcap_close(handle);
         return;
     }
+   // std::cout << pcap_datalink(handle) << '\n';
     apply_filter(handle,config);
     if(!apply_filter(handle,config)){
         pcap_close(handle);
@@ -90,9 +91,28 @@ void start_capture(const Configuration &config){
     }
     UserData data;
     data.interface = config.interface;
+    data.save_json = config.save_json;
+    data.save_file_name = config.save_file_name;
     data.start_time = std::chrono::steady_clock::now();
-    int status = pcap_loop(handle, config.count,packet_handler,  reinterpret_cast<u_char*>(&data));
+    data.link_type = pcap_datalink(handle);
+    if(data.save_json)
+    {
+        data.json_file.open(data.save_file_name);
 
+        if(!data.json_file)
+        {
+            std::cerr << "Cannot open " << data.save_file_name << '\n';
+            return ;
+        }
+    }
+    int status = pcap_loop(handle, config.count,packet_handler,  reinterpret_cast<u_char*>(&data));
+    
+    if(data.json_file.is_open())
+        data.json_file.close();
+
+    auto now = std::chrono::steady_clock::now();
+    data.stats.duration = std::chrono::duration<double>(now - data.start_time).count();    
+    
     if (status == -1) {
         std::cerr << "Error: " << pcap_geterr(handle) << '\n';
     }
@@ -102,17 +122,7 @@ void start_capture(const Configuration &config){
     pcap_close(handle);
     std::cout<<"\n";
     
-    display_stats(data.stats);
-    
-    std::cout<<"\nTop Source IPs\n";
-    display_top(data.stats.source_ip_count);
-    std::cout<<"\nTop Destination IPs\n";
-    display_top(data.stats.destination_ip_count);
-    std::cout<<"\nTop Source Ports\n";
-    display_top(data.stats.source_port_count);
-    std::cout<<"\nTop Destination Ports\n";
-    display_top(data.stats.destination_port_count);
+    display_stats(data.stats,data.interface);
 
-    
 
 }

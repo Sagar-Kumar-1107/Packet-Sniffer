@@ -1,2 +1,4 @@
 sniffer
 .vscode
+*.json
+newmain.cpp

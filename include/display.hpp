@@ -1,12 +1,15 @@
 #pragma once
+#include "parser.hpp"
 #include "stats.hpp"
 #include <vector>
 #include <algorithm>
 #include <iostream>
 #include <cstdint>
 
-void display_stats(const Statistics&);
-void display_top_source_ips(const Statistics&);
+void display_stats(const Statistics&,std::string);
+void display_stats_json(const Statistics&,std::string file_name);
+void display_pac(const PacketInfo&);
+void display_pac_json(const PacketInfo&,std::ofstream&);
 
 template<typename K>
 void display_top(const std::unordered_map<K,uint64_t>& mp,int n = 5){

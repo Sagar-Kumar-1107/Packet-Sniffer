@@ -3,6 +3,7 @@ CFLAGS = -Iinclude
 LIBS = -lpcap
 
 SRC = $(wildcard src/*.cpp)
+HEADERS = $(wildcard include/*.hpp)
 
-sniffer:
-	$(CC) $(SRC) $(CFLAGS) $(LIBS) -o sniffer
+sniffer: $(SRC) $(HEADERS)
+	$(CC) $(SRC) $(CFLAGS) -o sniffer $(LIBS)

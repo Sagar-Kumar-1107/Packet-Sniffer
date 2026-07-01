@@ -3,6 +3,7 @@
 #include <string>
 #include <cstdint>
 #include <chrono>
+#include <fstream>
 #include <unordered_map>
 
 struct Statistics {
@@ -12,6 +13,7 @@ struct Statistics {
     double avg_packet_size = 0;
     double packets_per_sec;
     double bytes_per_sec;
+    double duration;
 
     uint64_t tcp_packets = 0;
     uint64_t udp_packets = 0;
@@ -28,6 +30,10 @@ struct Statistics {
 struct UserData {
     std::string interface;
     Statistics stats;
+    bool save_json;
+    std::string save_file_name;
+    int link_type;
+    std::ofstream json_file;
     
     std::chrono::steady_clock::time_point start_time;
 };
